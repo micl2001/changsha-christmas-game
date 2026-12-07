@@ -380,12 +380,19 @@
           });
         }catch(e){}
       }
-      const sig = String(clearState.ids.size);
+      // 过滤合成：地标/彩蛋/通关氛围的占地剔除（clearState.ids）与
+      // 核心区自建建筑的替换隐藏（buildings.js 维护的 __coreHiddenIds）
+      // 取并集——两套机制共用同一个 buildings-3d 过滤，互不覆盖。
+      const coreIds = (typeof window !== "undefined" && window.__coreHiddenIds)
+        ? Array.from(window.__coreHiddenIds) : [];
+      const allIds = coreIds.length
+        ? Array.from(new Set([...clearState.ids, ...coreIds])) : Array.from(clearState.ids);
+      const sig = allIds.length + "/" + allIds.reduce((s, v) => s + (Number(v) || 0), 0);
       if(sig === clearState.sig) return;
       clearState.sig = sig;
       try{
         navMap.setFilter("buildings-3d",
-          clearState.ids.size ? ["!", ["in", ["id"], ["literal", Array.from(clearState.ids)]]] : null);
+          allIds.length ? ["!", ["in", ["id"], ["literal", allIds]]] : null);
       }catch(e){}
     }
     let clearTimer = null;
