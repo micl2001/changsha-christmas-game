@@ -81,7 +81,7 @@
         const lit = rnd() < litRatio;
         if(lit) litCells.push([c, r, rnd()]);
         x.fillStyle = lit ? (rnd() < warmRatio ? "#ffd9a0" : "#cfe6ff") : (rnd() > .5 ? "#2b3a52" : "#232f42");
-        x.globalAlpha = lit ? .95 : .85;
+        x.globalAlpha = .85;
         x.fillRect(c * cw + cw * .22, r * ch + ch * .24, cw * .56, ch * .5);
         x.globalAlpha = 1;
       }
@@ -99,13 +99,16 @@
       if(THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
       else if(THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding; return t; };
     return new THREE.MeshStandardMaterial({ map: mk(colorC), emissiveMap: mk(emisC),
-      emissive: new THREE.Color("#ffc98a"), emissiveIntensity: 1.0,
+      emissive: new THREE.Color("#ffc98a"), emissiveIntensity: EMISSIVE_FULL,
       roughness: .85, metalness: .08, vertexColors: true });
   }
+  /* 立面自发光满值（近景 zoom≥15.5）；远景由 applyZoomEmissive 按 zoom 压到 35%，
+     避免中远景窗光糊成密点阵——夜里多数楼是暗的，只有稀疏亮窗 */
+  const EMISSIVE_FULL = .55;
   const FACADE_VARIANTS = [
-    { base:"#33415c", lit:.40, warm:.68 }, { base:"#3a4152", lit:.34, warm:.6 },
-    { base:"#2f3a4e", lit:.46, warm:.72 }, { base:"#414b5e", lit:.30, warm:.55 },
-    { base:"#37424f", lit:.38, warm:.65 }, { base:"#463f36", lit:.42, warm:.8 }
+    { base:"#33415c", lit:.07, warm:.55 }, { base:"#3a4152", lit:.10, warm:.5 },
+    { base:"#2f3a4e", lit:.13, warm:.6 }, { base:"#414b5e", lit:.16, warm:.45 },
+    { base:"#37424f", lit:.19, warm:.58 }, { base:"#463f36", lit:.09, warm:.65 }
   ];
   const ROOF_COLORS = ["#232c3d", "#2b3446", "#1f2735", "#3a3f4a", "#2e2a26", "#26303f"];
 
@@ -165,6 +168,7 @@
       const n = pts.length; if(n < 3) return;
       let cx = 0, cz = 0; pts.forEach(p => { cx += p[0]; cz += p[1]; }); cx /= n; cz /= n;
       const bk = wallBuckets[Math.floor(seedRnd() * wallBuckets.length)];
+      const bright = .5 + seedRnd() * .55;   // 每栋楼整体明暗（0.5–1.05）：拉开暗楼/亮楼差异，避免整片一个亮度
       // 墙面：逐段成面，法线必须背离质心（不依赖源绕向）
       let cum = 0;
       for(let i = 0; i < n; i++){
@@ -187,14 +191,14 @@
           : [[a[0], 0, a[1], u0, 0], [c[0], 0, c[1], u1, 0], [c[0], h, c[1], u1, v1], [a[0], h, a[1], u0, v1]];
         verts.forEach(v => {
           bk.pos.push(v[0], v[1], v[2]); bk.nor.push(nx, 0, nz); bk.uv.push(v[3], v[4]);
-          if(v[1] === 0) bk.col.push(1.42, 1.3, 1.14); else bk.col.push(.92, .95, 1.03);
+          if(v[1] === 0) bk.col.push(1.42 * bright, 1.3 * bright, 1.14 * bright); else bk.col.push(.92 * bright, .95 * bright, 1.03 * bright);
         });
         bk.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
         bk.vc += 4; tris += 2;
       }
       // 屋顶：ShapeUtils 三角化（凹多边形安全），逐三角保证法线朝上
       const rc = new THREE.Color(ROOF_COLORS[Math.floor(seedRnd() * ROOF_COLORS.length)]);
-      const shade = .88 + seedRnd() * .26;
+      const shade = (.88 + seedRnd() * .26) * bright;
       let faces = null;
       try{ faces = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []); }catch(e){ faces = null; }
       const pushRoofTri = (i1, i2, i3) => {
@@ -288,6 +292,29 @@
     CB.status = "rolled-back";
   }
 
+  /* ---------- 缩放联动：远景压低立面自发光，窗光退成柔和底光 ---------- */
+  function zoomEmissiveFactor(){
+    let z = 14;
+    try{ if(typeof navMap !== "undefined" && navMap) z = navMap.getZoom(); }catch(e){}
+    if(z <= 13) return .35;
+    if(z >= 15.5) return 1;
+    return .35 + (z - 13) / 2.5 * .65;
+  }
+  function applyZoomEmissive(){
+    if(!CB.facadeMats) return;
+    const v = EMISSIVE_FULL * zoomEmissiveFactor();
+    CB.facadeMats.forEach(m => { m.emissiveIntensity = v; });
+  }
+  let emisLast = 0, emisPend = null;
+  function applyZoomEmissiveThrottled(){
+    const now = Date.now();
+    if(now - emisLast < 100){
+      if(!emisPend) emisPend = setTimeout(() => { emisPend = null; emisLast = Date.now(); applyZoomEmissive(); }, 110);
+      return;
+    }
+    emisLast = now; applyZoomEmissive();
+  }
+
   /* ---------- 主流程 ---------- */
   function initCoreBuildings(){
     if(CB.started) return; CB.started = true;
@@ -300,6 +327,9 @@
       const geo = buildGeometry(cls.build);
       if(!geo.tris){ CB.status = "failed-empty"; return; }
       const mats = FACADE_VARIANTS.map((v, i) => coreFacadeVariant(3100 + i * 131, v.base, v.lit, v.warm));
+      CB.facadeMats = mats;
+      applyZoomEmissive();
+      try{ navMap.on("zoom", applyZoomEmissiveThrottled); navMap.on("zoomend", applyZoomEmissive); }catch(e){}
       const group = new THREE.Group();
       geo.wallBuckets.forEach((bk, i) => { if(bk.idx.length) group.add(bucketMesh(bk, mats[i])); });
       const roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96, metalness: 0 });
