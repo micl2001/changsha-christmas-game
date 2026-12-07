@@ -22,6 +22,13 @@
        七成在画、亮度同步下调）、江面反光 ≤64 + 桥影倒影 45、桥灯带约 90、
        全城窗光 116（独立随机生灭）、夜市光团 7 + 光尘 14、广告屏 4、
        江面薄雾 7、飞机 1、航空障碍灯 ≤36、游船+尾迹 8、烟花 ≤42。
+       【本轮新增·活人感（主题无关系统，与节日主题解耦）】行人 ≤90 +
+       夜市人流 28 + 广场漫步者 10（人行道偏移线双向步行/摊位前游走/
+       走走停停状态机）、外卖骑手 10（黄/蓝点 + 2 段尾迹）；新元素全部
+       接入帧率降级梯队且行人最先被削减（L1 减半、L2 全撤）。
+       【本轮新增·通关雪意象（数据预备，绘制挂 finaleDone）】街道雪堆
+       柔光点约 300 + 绿地积雪碎光 110：数据在 lifeInit 先备好，通关前
+       绘制端一像素不推——与串灯/路灯同一门控约定。
        兜底示意地图（瓦片不可用、无 WebGL 地图）时本层不启用；
        飘雪走独立的 #snowCanvas 分级系统（见下方雪花一节）。
        ============================================================ */
@@ -67,6 +74,7 @@
                    bridges:[], bshim:[], refl:[], flow:[], bank:[], deep:[],
                    market:[], dust:[], ads:[], mist:[], plane:null, nextPlane:0,
                    lamps:[], wtree:[], sleighTrail:[],
+                   peds:[], crowd:[], plaza:[], riders:[], snowbank:[], snowg:[],
                    fws:[], nextFw:0, showUntil:0, showNext:0, showSeq:0,
                    lastTick:0, lastData:0, acc:0, fpsT:0, fpsN:0, badWin:0 };
     function lifePath(pts){
@@ -196,7 +204,7 @@
           }
         });
       });
-      // 地标泛光倒影：橘子洲像（洲南水面）与杜甫江阁（西侧江面）正下方碎光带
+      // 地标泛光倒影：橘子洲问天台（洲南水面）与杜甫江阁（西侧江面）正下方碎光带
       for(let k = 1; k <= 5; k++){
         life.refl.push({ lng: 112.9549 + (rnd() - .5) * .0006, lat: 28.1709 - .00048 * k,
           r: 3.4 - k * .35, base: .34 - k * .045, ph: rnd() * 6.28, sp: .5 + rnd() * .8, c: "#ffd9a0", ey: 2.4 });
@@ -260,6 +268,66 @@
             ph: rnd() * 6.28 + ci * 2.1 });
         }
       });
+      // 【活人感·本轮新增（主题无关）】行人：沿各路线的人行道偏移线
+      // （±6.5–9.5m）双向步行；五一大道/解放西路/芙蓉中路加密（夜市与
+      // 商圈人流）。数量按路线长度配给并封顶，绘制端接入 FPS 降级
+      // 梯队且最先被削减（见 lifeBuildDraws 1a 节）
+      LIFE_ROUTES.forEach((rt, ri) => {
+        if(!rt.path) return;
+        let n = Math.max(1, Math.min(5, Math.round(rt.path.total / 3200)));
+        if(ri === 0 || ri === 1 || ri === 3) n += 3;
+        for(let i = 0; i < n; i++){
+          const dir = i % 2 ? 1 : -1;
+          life.peds.push({ path: rt.path, s: rnd() * rt.path.total, dir: dir,
+            side: dir * (6.5 + rnd() * 3), pxs: 1.1 + rnd() * 1.1, ph: rnd() * 6.28 });
+        }
+      });
+      // 夜市人流聚集点：围着现有夜市光团中心小范围游走（摊位前的人）
+      life.market.forEach(m => {
+        for(let i = 0; i < 4; i++){
+          life.crowd.push({ lng: m.lng, lat: m.lat, ph: rnd() * 6.28, sp: .12 + rnd() * .2,
+            rx: 6 + rnd() * 9, ry: 4 + rnd() * 6, ph2: rnd() * 6.28 });
+        }
+      });
+      // 五一广场漫步者：走走停停小状态机的数据（米制相对坐标，中心点
+      // 与通关巨树落点同为五一广场中心空地，绘制端换算）
+      for(let i = 0; i < 10; i++){
+        const px = (rnd() - .5) * 40, py = (rnd() - .5) * 30;
+        life.plaza.push({ x: px, y: py, tx: px, ty: py, state: 0, t: rnd() * 3, ph: rnd() * 6.28 });
+      }
+      // 外卖骑手：少量黄/蓝点沿主干 7 条路较快穿行（与车流共用路线与
+      // 减速带机制，绘制端见 1c 节）
+      for(let i = 0; i < 10; i++){
+        const rt = LIFE_ROUTES[(rnd() * 7) | 0];
+        if(!rt.path) continue;
+        life.riders.push({ path: rt.path, s: rnd() * rt.path.total, vs: i % 2 ? 1 : -1,
+          pxs: 24 + rnd() * 9, c: i % 3 ? "#ffd23e" : "#5ea0ff" });
+      }
+      // 【通关雪意象·数据预备】街道雪堆柔光带：沿湘江边光带曲线（与
+      // bankPath 同一条真实曲线）两侧 + 五一大道/芙蓉中路两侧排点；
+      // 绿地积雪碎光：压在岳麓山/橘子洲/五一绿地/烈士公园/城南绿地
+      // 几簇范围。数据先备好，绘制端只在 finaleDone 时推入（见 3e 节）
+      for(let d = 40; d < bankPath.total - 30; d += 46){
+        [-11, 11].forEach(sd => {
+          const q = lifePosAt(bankPath, d + (sd > 0 ? 12 : 0), sd);
+          life.snowbank.push({ lng: q[0], lat: q[1], r: 5 + rnd() * 3.5, ph: rnd() * 6.28 });
+        });
+      }
+      [LIFE_ROUTES[0], LIFE_ROUTES[3]].forEach(rt => {
+        if(!rt.path) return;
+        for(let d = 60; d < rt.path.total - 60; d += 55){
+          const q = lifePosAt(rt.path, d, (d % 110 < 55) ? 10.5 : -10.5);
+          life.snowbank.push({ lng: q[0], lat: q[1], r: 4.5 + rnd() * 3, ph: rnd() * 6.28 });
+        }
+      });
+      [[112.932, 28.186, .006, .004], [112.9555, 28.183, .0035, .006],
+       [112.9725, 28.1972, .0016, .0012], [113.008, 28.216, .005, .0035],
+       [112.99, 28.148, .004, .003]].forEach(cl => {
+        for(let i = 0; i < 22; i++){
+          life.snowg.push({ lng: cl[0] + (rnd() - .5) * 2 * cl[2], lat: cl[1] + (rnd() - .5) * 2 * cl[3],
+            ph: rnd() * 6.28, sp: .3 + rnd() * .8 });
+        }
+      });
       // 航空障碍灯初始兜底点位：collectBeacons 查到真实高楼后会被替换
       life.bcns = [ [112.9731,28.1957],[112.968,28.2075],[112.9805,28.221],[112.985,28.196],[112.99,28.205],[112.96,28.185],[112.975,28.175],[112.905,28.2],[113.0,28.235],[112.955,28.225] ]
         .map((p, i) => ({ lng: p[0], lat: p[1], ph: i * 1.7 }));
@@ -278,9 +346,10 @@
                           bridge:"#ffc98a", win:"#ffca7a",
                           market:"#ffb45e", dust:"#ffd9a0", mist:"#8fb0d8",
                           bcn:"#ff4038", fw:"#ffe9a8", plane:"#ffffff",
-                          lamp:"#f4f7ff", wtree:"#ffca7a", bell:"#ffd76a", sleigh:"#ffd9a0" };
-    const LIFE_Z = { deep:-2, mist:-1, shim:0, bshim:0, refl:0, flow:0, wake:1, market:1, bridge:2, win:2, lamp:2, ad:3, wtree:3,
-                     carw:3, carr:3, dust:4, bcn:4, boat:5, fw:6, bell:6, plane:7, sleigh:8 };
+                          lamp:"#f4f7ff", wtree:"#ffca7a", bell:"#ffd76a", sleigh:"#ffd9a0",
+                          ped:"#ffe9c4", rider:"#ffd23e", snowbank:"#dfeaf6", snowg:"#ffffff" };
+    const LIFE_Z = { deep:-2, mist:-1, shim:0, bshim:0, refl:0, flow:0, snowbank:0, snowg:0, wake:1, market:1, bridge:2, win:2, lamp:2, ad:3, wtree:3,
+                     carw:3, carr:3, ped:3, dust:4, rider:4, bcn:4, boat:5, fw:6, bell:6, plane:7, sleigh:8 };
     // 圣诞三色序（串灯 / 彩色倒影共用同一色序，保证灯与倒影同色对位）
     const XMAS_CYCLE = ["#e8402f", "#3ecf6f", "#ffc46b"];
     // 广告屏流转调色板：红→蓝→紫→红 低饱和量化取色（24 步，辉光精灵缓存有界）
@@ -564,6 +633,71 @@
           push(kind, p[0], p[1], hr * tMul[ti], hop * tOp[ti]);
         }
       });
+      // 1a)【活人感（主题无关）】行人：沿人行道偏移线双向步行（靠右行走，
+      // 到路线两端折返并换边），步伐以尺寸/亮度微脉动表现；暖白小点、
+      // 尺寸随缩放走 lifePaint 的同一钳制。低缩放（<12.3）整层隐去防
+      // 糊；FPS 降级最先削减：L1 只推进/绘制前 45%，L2 全撤
+      if(zoomNow >= 12.3 && life.level < 2){
+        const pedFrac = life.level === 1 ? .45 : 1;
+        const pedN = Math.floor(life.peds.length * pedFrac);
+        for(let i = 0; i < pedN; i++){
+          const pd = life.peds[i];
+          pd.s += pd.dir * pd.pxs * mpp * step;
+          if(pd.s > pd.path.total - 4){ pd.s = pd.path.total - 4; pd.dir = -1; pd.side = -Math.abs(pd.side); }
+          else if(pd.s < 4){ pd.s = 4; pd.dir = 1; pd.side = Math.abs(pd.side); }
+          const pp = lifePosAt(pd.path, pd.s, pd.side);
+          const bob = .5 + .5 * Math.sin(t * 5.2 + pd.ph);
+          push("ped", pp[0], pp[1], 1.35 + .5 * bob, .34 + .3 * bob);
+        }
+        // 夜市人流：围着摊位光团中心小范围游走聚集（烟火气）
+        if(zoomNow >= 12.8) life.crowd.forEach(cd => {
+          const wx = Math.sin(t * cd.sp + cd.ph) * cd.rx + Math.sin(t * cd.sp * 2.7 + cd.ph2) * 2.2;
+          const wy = Math.cos(t * cd.sp * .8 + cd.ph2) * cd.ry;
+          const cp = offsetLngLat(cd.lng, cd.lat, wx, wy);
+          push("ped", cp[0], cp[1], 1.5, .5 + .18 * Math.sin(t * 4.4 + cd.ph2));
+        });
+        // 五一广场漫步者：走向随机目标点（约 1.35m/s 真实步行尺度）→
+        // 停留 2–7 秒 → 再换目标；停留时脉动收弱
+        life.plaza.forEach(pz => {
+          pz.t -= step;
+          if(pz.state === 0){
+            if(pz.t <= 0){ pz.tx = (Math.random() - .5) * 46; pz.ty = (Math.random() - .5) * 34; pz.state = 1; }
+          } else {
+            const dx = pz.tx - pz.x, dy = pz.ty - pz.y, dd = Math.hypot(dx, dy);
+            if(dd < .6){ pz.state = 0; pz.t = 2 + Math.random() * 5; }
+            else { pz.x += dx / dd * 1.35 * step; pz.y += dy / dd * 1.35 * step; }
+          }
+          const gp = offsetLngLat(112.9725, 28.1970, pz.x, pz.y);
+          const bob2 = pz.state === 1 ? .5 + .5 * Math.sin(t * 5.6 + pz.ph) : .25;
+          push("ped", gp[0], gp[1], 1.5 + .4 * bob2, .4 + .3 * bob2);
+        });
+      }
+      // 1b)【活人感】外卖骑手：黄/蓝小点沿路较快穿行 + 两段短尾迹，
+      // 与车流共用路口/桥头减速带；降级 L1 减半、L2 全撤
+      if(life.level < 2){
+        const rdFrac = life.level === 1 ? .5 : 1;
+        life.riders.forEach((rd, ri2) => {
+          let sf = 1;
+          const zones = rd.path.slow;
+          if(zones) for(let zi = 0; zi < zones.length; zi++){
+            let dd = Math.abs(rd.s - zones[zi].s);
+            if(dd > rd.path.total / 2) dd = rd.path.total - dd;
+            if(dd < zones[zi].r){ const f = dd / zones[zi].r, sm = .5 + .5 * (f * f * (3 - 2 * f)); if(sm < sf) sf = sm; }
+          }
+          const spd = rd.pxs * mpp * sf;
+          rd.s += rd.vs * spd * step;
+          if(rd.s > rd.path.total) rd.s -= rd.path.total;
+          if(rd.s < 0) rd.s += rd.path.total;
+          if(ri2 / life.riders.length > rdFrac) return;
+          const side = 4.5 * rd.vs;
+          let rp = lifePosAt(rd.path, rd.s, side);
+          push("rider", rp[0], rp[1], 1.9, .85, rd.c);
+          rp = lifePosAt(rd.path, rd.s - rd.vs * spd * .3, side);
+          push("rider", rp[0], rp[1], 1.3, .4, rd.c);
+          rp = lifePosAt(rd.path, rd.s - rd.vs * spd * .62, side);
+          push("rider", rp[0], rp[1], .95, .2, rd.c);
+        });
+      }
       // 2) 湘江游船：亮灯缓行往返，船尾三段微光尾迹
       life.boats.forEach(b => {
         b.s += b.dir * b.pxs * mpp * step;
@@ -631,6 +765,18 @@
       }
       // 3c) 深水压暗斑：沿水道中泓的软暗斑（z 序垫底），给水面深浅层次
       life.deep.forEach(d => push("deep", d.lng, d.lat, d.r, d.op));
+      // 3e)【通关雪意象】街道雪堆柔光带 + 绿地积雪碎光：只在 finaleDone
+      // 后才推入 draws（数据在 lifeInit 已备好）——通关前本节恒为空转，
+      // 画面与升级前一像素不差。碎光 L1 先撤、雪堆带 L2 才撤
+      if(finaleDone){
+        if(life.level < 2) life.snowbank.forEach(sb => {
+          push("snowbank", sb.lng, sb.lat, sb.r, .1 + .04 * Math.sin(t * .3 + sb.ph), null, .55);
+        });
+        if(life.level === 0) life.snowg.forEach(sg => {
+          const tw = .5 + .5 * Math.sin(t * sg.sp + sg.ph);
+          push("snowg", sg.lng, sg.lat, 1.5, .05 + .1 * tw);
+        });
+      }
       // 3d) 江面薄雾：极淡、横向压扁、慢速横漂（降级 L1 起先撤）
       if(life.level === 0){
         life.mist.forEach(m => {
@@ -881,15 +1027,16 @@
         else if(d.kind === "deep"){ w = Math.min(w, 120); h = Math.min(h, 120); }
         else if(d.kind === "mist"){ h = Math.min(h, 64); }
         else if(d.kind === "market"){ w = Math.min(w, 96); h = Math.min(h, 96); }
+        else if(d.kind === "snowbank"){ w = Math.min(w, 90); h = Math.min(h, 46); }
         let op = Math.max(0, Math.min(1, d.op));
         if(isRefl) op *= reflFade;
         else if(d.kind === "market" && zoomP < 13.5) op *= .55; // 夜市光团低缩放同步降权，防街区光斑糊成一片
         lifeCtx.globalAlpha = op;
         lifeCtx.drawImage(spr, pt.x - w / 2, pt.y - h / 2, w, h);
         // 高亮圆芯同样随缩放收缩（低缩放下限 .55px 半径，车流只剩细点线）。
-        // flow（顺流碎光）不画圆芯：亮芯正是它旧版连成虚线光点列的原因，
-        // 只留软光斑本体交叠成面状微光
-        if(d.kind !== "flow"){
+        // flow（顺流碎光）与 snowbank（雪堆带）不画圆芯：亮芯会让面状软光
+        // 重新连成离散光点列，只留软光斑本体交叠成面状微光
+        if(d.kind !== "flow" && d.kind !== "snowbank"){
           let cr = Math.max(.55, Math.max(1.3, d.r * .5) * k);
           if(isRefl) cr = Math.min(cr, 1.6);
           lifeCtx.globalAlpha = op * .95;
@@ -1014,8 +1161,10 @@
         });
         if(navMap.getLayer("buildings-3d"))
           navMap.setPaintProperty("buildings-3d", "fill-extrusion-color",
-            ["interpolate",["linear"],["coalesce",["get","render_height"],8], 0,"#3d4f73", 30,"#50668c", 80,"#6d89ae", 160,"#8fadd2"]);
+            ["interpolate",["linear"],["coalesce",["get","render_height"],8], 0,"#46597e", 30,"#5a7099", 80,"#7a97ba", 160,"#a2bede"]);
       }catch(e){}
+      // 地标雪盖与积雪配色同一刻点亮（雪盖注册表在 landmarks.js，通关前恒隐藏）
+      try{ syncLandmarkSnow(); }catch(e){}
     }
 
     /* ---------- 程序化夜景兜底（瓦片不可用时） ---------- */
@@ -1190,12 +1339,14 @@
           <path d="M48 252 H352" stroke="#c9a227" stroke-width="2.4"/><g stroke="#c9a227" stroke-width="2"><path d="M80 246 v10 M140 244 v10 M260 244 v10 M320 246 v10"/></g>
           <g><rect x="60" y="206" width="6" height="28" fill="#5a4030"/><circle cx="63" cy="192" r="21" fill="#2e7d46"/><circle cx="45" cy="203" r="13" fill="#359154"/><circle cx="81" cy="203" r="13" fill="#359154"/><g fill="#f58a1f"><circle cx="52" cy="188" r="4"/><circle cx="72" cy="198" r="4"/><circle cx="60" cy="206" r="4"/></g></g>
           <g><rect x="322" y="202" width="6" height="28" fill="#5a4030"/><circle cx="325" cy="188" r="21" fill="#2e7d46"/><circle cx="307" cy="199" r="13" fill="#359154"/><circle cx="343" cy="199" r="13" fill="#359154"/><g fill="#f58a1f"><circle cx="314" cy="184" r="4"/><circle cx="334" cy="194" r="4"/><circle cx="322" cy="202" r="4"/></g></g>
-          <rect x="142" y="230" width="88" height="16" fill="#66727e"/><rect x="152" y="210" width="68" height="20" fill="#78838e"/><rect x="160" y="192" width="52" height="18" fill="#8b96a1"/>
-          <path d="M156 192 C158 162 168 146 186 146 C204 146 214 162 216 192 Z" fill="#9aa5af"/>
-          <path d="M170 150 L186 166 L202 150 L202 161 L186 177 L170 161 Z" fill="#7e8a91"/>
-          <rect x="177" y="128" width="18" height="22" fill="#9aa5af"/>
-          <circle cx="186" cy="112" r="17" fill="#9aa5af"/>
-          <path d="M169 110 C169 96 178 89 186 89 C196 89 203 97 203 110 C198 100 192 98 186 99 C179 98 173 101 169 110Z" fill="#87919b"/>`,
+          <rect x="118" y="232" width="136" height="14" fill="#66727e"/>
+          <rect x="132" y="206" width="108" height="26" fill="#8b96a1"/><rect x="132" y="206" width="108" height="6" fill="#a7b0b6"/>
+          <rect x="150" y="184" width="72" height="22" fill="#9aa5af"/><rect x="150" y="184" width="72" height="5" fill="#a7b0b6"/>
+          <rect x="174" y="240" width="24" height="6" fill="#78838e"/>
+          <rect x="168" y="164" width="36" height="20" fill="#e6dbc4"/>
+          <polygon points="158,164 214,164 200,150 172,150" fill="#3d5470"/>
+          <polygon points="170,150 202,150 192,138 180,138" fill="#3d5470"/>
+          <circle cx="186" cy="133" r="3.4" fill="#f2b544"/>`,
         ifs:`<rect x="104" y="84" width="74" height="174" fill="#33567f"/><rect x="98" y="74" width="86" height="11" fill="#1d3a5f"/>
           <rect x="222" y="40" width="80" height="218" fill="#3a618c"/><rect x="216" y="30" width="92" height="11" fill="#1d3a5f"/>
           <g fill="#ffd98f"><rect x="114" y="100" width="10" height="7"/><rect x="132" y="100" width="10" height="7" opacity=".45"/><rect x="150" y="100" width="10" height="7"/><rect x="114" y="126" width="10" height="7" opacity=".5"/><rect x="150" y="126" width="10" height="7"/><rect x="114" y="152" width="10" height="7"/><rect x="132" y="152" width="10" height="7" opacity=".4"/><rect x="114" y="178" width="10" height="7" opacity=".55"/><rect x="150" y="178" width="10" height="7"/>

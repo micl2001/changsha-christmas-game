@@ -34,10 +34,13 @@
       let body = "";
       if(g==="juzizhou") body = `
         <polygon points="0,-96 -52,4 52,4" fill="rgba(255,190,90,.14)"/>
-        <rect x="-30" y="-6" width="60" height="7" fill="#78838e"/><rect x="-23" y="-13" width="46" height="7" fill="#8b96a1"/><rect x="-16" y="-20" width="32" height="7" fill="#9aa5af"/>
-        <path d="M-13 -20 C-15 -38 -11 -52 -4 -60 L4 -60 C11 -52 15 -38 13 -20 Z" fill="url(#st-${g})"/>
-        <circle cx="0" cy="-68" r="10.5" fill="url(#st-${g})"/>
-        <path d="M-13 -22 C-6 -27 6 -27 13 -22 L13 -20 L-13 -20 Z" fill="#c8d2db"/>
+        <rect x="-34" y="-2" width="68" height="5" fill="#78838e"/>
+        <rect x="-27" y="-12" width="54" height="10" fill="#8b96a1"/><rect x="-27" y="-12" width="54" height="3" fill="#a7b0b6"/>
+        <rect x="-19" y="-21" width="38" height="9" fill="#9aa5af"/><rect x="-19" y="-21" width="38" height="3" fill="#a7b0b6"/>
+        <rect x="-6" y="-27" width="12" height="6" fill="#e6dbc4"/>
+        <path d="M-10 -27 L10 -27 L6 -33 L-6 -33 Z" fill="#3d5470"/>
+        <path d="M-6 -33 L6 -33 L3.4 -38 L-3.4 -38 Z" fill="#3d5470"/>
+        <circle cx="0" cy="-40" r="1.8" fill="#c9a227"/>
         <g fill="#f58a1f"><circle cx="-38" cy="-2" r="4.4"/><circle cx="38" cy="-2" r="4.4"/><circle cx="-27" cy="1" r="3.6"/><circle cx="27" cy="1" r="3.6"/></g>
         <g fill="#2e7d46"><circle cx="-38" cy="-6" r="6"/><circle cx="38" cy="-6" r="6"/></g>`;
       else if(g==="yuelu") body = `
@@ -178,7 +181,7 @@
        和周围深色普通楼块拉开差距，一眼可辨。每个模型占地多边形内的底图建筑
        先被剔除（按多边形判定，不用半径），模型独占地面、一个模型一个点击热区。
        坐标全部来自 OpenStreetMap（Nominatim / Overpass，与底图同一套 WGS84 数据）：
-       IFS 112.9730974,28.1956763 · 橘子洲毛泽东青年艺术雕塑 112.9547925,28.171082
+       IFS 112.9730974,28.1956763 · 橘子洲问天台 112.9547925,28.171082
        黄兴像（司门口） 112.9708879,28.1947447 · 杜甫江阁 112.9630605,28.1884645
        天心阁 112.9758666,28.1871623 · 爱晚亭 112.9321703,28.1840081
        湖南博物院 112.9883389,28.2153910 · 开福寺 112.9726072,28.2278732
@@ -215,7 +218,7 @@
       bowuyuan:{ w:120, d:66 }, kaifu:{ w:58, d:46 }, meixi:{ w:90, d:58 }, shijie:{ w:88, d:44 }
     };
     // 点击兜底判定用的模型屏幕高度（px，倾斜俯视下塔身在基座上方的投影范围）
-    const LM_HIT_H = { ifs:330, juzizhou:110, buxingjie:58, dufu:88, tianxin:82, yuelu:48, bowuyuan:74, kaifu:64, meixi:84, shijie:118 };
+    const LM_HIT_H = { ifs:330, juzizhou:45, buxingjie:58, dufu:88, tianxin:82, yuelu:48, bowuyuan:74, kaifu:64, meixi:84, shijie:118 };
 
     function lmPointsData(){
       return { type:"FeatureCollection",

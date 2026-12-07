@@ -24,7 +24,7 @@
       const colorC = lmCanvas(W, H, x => {
         const gr = x.createLinearGradient(0, 0, 0, H);
         // 泛光上洗梯度：底部（地面泛光灯）最亮、向上渐弱，纪念碑式洗墙光
-        gr.addColorStop(0, shadeHex(o.base, .92)); gr.addColorStop(.55, shadeHex(o.base, 1.08)); gr.addColorStop(1, shadeHex(o.base, 1.42));
+        gr.addColorStop(0, shadeHex(o.base, .94)); gr.addColorStop(.38, shadeHex(o.base, 1.04)); gr.addColorStop(.72, shadeHex(o.base, 1.22)); gr.addColorStop(1, shadeHex(o.base, 1.45));
         x.fillStyle = gr; x.fillRect(0, 0, W, H);
         const cw = W / o.cols, ch = H / o.rows;
         for(let r = 0; r < o.rows; r++) for(let c = 0; c < o.cols; c++){
@@ -62,7 +62,7 @@
       const W = 256, H = 512, litCells = [];
       const colorC = lmCanvas(W, H, x => {
         const gr = x.createLinearGradient(0, 0, 0, H);
-        gr.addColorStop(0, shadeHex(o.base, .98)); gr.addColorStop(.55, shadeHex(o.base, 1.1)); gr.addColorStop(1, shadeHex(o.base, 1.45));
+        gr.addColorStop(0, shadeHex(o.base, .99)); gr.addColorStop(.35, shadeHex(o.base, 1.06)); gr.addColorStop(.7, shadeHex(o.base, 1.24)); gr.addColorStop(1, shadeHex(o.base, 1.47));
         x.fillStyle = gr; x.fillRect(0, 0, W, H);
         // 玻璃反光斜带
         const rg = x.createLinearGradient(0, 0, W, H);
@@ -272,6 +272,18 @@
       const podFront = mallFront({ base:"#54687f", shops:9, seed:59 });
       g.add(facadeBox(142, 21, 84, podSide, terraceM, podFront, 0, 0, -6, 1));
       g.add(facadeBox(112, 9, 62, podSide, terraceM, null, -4, 21, -2));
+      // 【精细化】裙楼腰线灯带（南/东/西三面，y≈12.5 的连续收边）+ 入口前台阶与地灯
+      g.add(lmBox(143, .5, 1, stripM, 0, 12.5, 36.4));
+      g.add(lmBox(1, .5, 85, stripM, 71.4, 12.5, -6));
+      g.add(lmBox(1, .5, 85, stripM, -71.4, 12.5, -6));
+      g.add(lmBox(30, .35, 7, terraceM, 0, 0, 46.5));
+      [-13.5, 13.5].forEach(bx => {
+        g.add(lmCyl(.14, .18, 1.1, lmMat("#2c3a4a", { rough:.6, metal:.3 }), bx, 0, 45.2, 8));
+        g.add(lmSph(.3, stripM, bx, 1.35, 45.2));
+      });
+      // 【通关雪盖】裙楼两层屋面薄白板（退台顶面与主裙楼顶面）
+      g.add(snowSlab(140, 82, 0, 21.03, -6));
+      g.add(snowSlab(110, 60, -4, 30.03, -2));
       // 主入口雨棚：薄板 + 两根细柱 + 檐口灯带（只在南立面中央，+Z 侧）
       const canopyM = lmMat("#2c3a4a", { rough:.6, metal:.3 });
       const canopy = lmBox(21, .9, 7.5, canopyM, 0, 8.6, 40.5); g.add(canopy);
@@ -285,14 +297,22 @@
       // ---------- 双塔：多段收分 + 段间露台 + 收头冠部 ----------
       function tower(x, z, w, totalH, seed, banner){
         const t = new THREE.Group();
+        const finM = lmMat("#5d7d99", { rough:.5, metal:.35, emissive:"#2c4356", ei:.6 });
         const fr = [[1, .52], [.9, .26], [.78, .22]];
         const bodyH = totalH * .955; // 塔身占 95.5%，顶部收头冠部占 4.5%，总高恰为 totalH
         let y = 0;
         fr.forEach((seg, i) => {
           const hh = bodyH * seg[1], ww = w * seg[0];
-          const mat = glassFacade({ base: i ? "#7590a9" : "#7e99b3", cols:10, rows:30, lit:.5, seed: seed + i * 13,
+          const mat = glassFacade({ base: i ? "#7590a9" : "#7e99b3", cols:14, rows:42, lit:.46, seed: seed + i * 13,
             vStripes:[.06, .94], banner: banner && i === 2 });
           t.add(facadeBox(ww, hh, ww, mat, roofM, null, 0, y, 0));
+          // 【精细化】塔身竖向鳍片：南/北面各两条、东/西面各一条，随段收分逐段跟随
+          [-.3, .3].forEach(fx => {
+            t.add(lmBox(.55, hh, .55, finM, ww * fx, y, ww / 2 + .12));
+            t.add(lmBox(.55, hh, .55, finM, ww * fx, y, -ww / 2 - .12));
+          });
+          t.add(lmBox(.55, hh, .55, finM, ww / 2 + .12, y, 0));
+          t.add(lmBox(.55, hh, .55, finM, -ww / 2 - .12, y, 0));
           y += hh;
           if(i < 2) t.add(lmBox(ww + 1.6, 1.1, ww + 1.6, stripM, 0, y - .4, 0)); // 段间轮廓灯环
         });
@@ -302,6 +322,8 @@
         y += totalH * .045;
         t.add(lmBox(w * .62, .9, w * .62, stripM, 0, y - .3, 0));
         t.add(lmBox(w * .34, 2.2, w * .34, lmMat("#33445a", { emissive:"#ffd98f", ei:.7 }), 0, y, 0));
+        // 【通关雪盖】塔冠顶薄白板
+        t.add(snowSlab(w * .37, w * .37, 0, totalH + 2.22, 0));
         t.position.set(x, 0, z);
         return t;
       }
@@ -323,106 +345,121 @@
       return g;
     }
 
-    /* ----- 橘子洲头：青年毛泽东半身巨像（坐北朝东南，方位 135°） ----- */
-    function buildMaoModel(){
-      // 据雕塑创作者黎明访谈（新浪）及多家资料：青年毛泽东像「坐北朝东南」，
-      // 面朝东南、略偏河东主城区——本轮由旧版面朝北纠正为方位 135°。
-      // 创作者定版比例：总高 32m = 胸廓 16m + 头像 16m（头像占一半）。
-      // 侧面轮廓按青年像标志性剪影重描：后扬头发的波浪、额头、眉弓、鼻梁、
-      // 唇、颏、下颌线、衣领。本轮调阅公开照片（正面/侧面）后重做肩部：
-      // 创作者黎明「以橘子洲为肩」——头像下接短颈，肩线自颈部两侧圆润
-      // 斜下、外张成宽约 41m 的岩石状肩台（与原作宽度一致），两侧肩头
-      // 以扁球转圆，胸前贴一道岩层斜面，正面留下颌/衣领台阶，与下颌、
-      // 衣领衔接。花岗岩永定红粉灰材质保留。
-      // 结构：statueG 整体绕竖轴旋转 45°（本地 +Z 前向 → 东南），内部 fig
-      // 以「正面朝 +Z」建模（插件帧 +X 东 / +Y 上 / +Z 南，无镜像变换）。
+    /* ----- 橘子洲头：问天台（洲南端临江高台；本轮按用户决定替换原雕像模型） -----
+       两层石砌高台（浅色花岗岩、每层基座/台身/压顶三段收边）+ 四周石栏杆
+       （望柱/栏板/扶手小件阵列后合并几何）+ 临江（南，+Z）宽台阶 + 台顶
+       小亭（蓝灰瓦双层檐，与爱晚亭绿瓦、天心阁褐瓦错开形制）。纪念性靠
+       台体体量与层级，不靠放大凉亭。直接按插件帧建模（+X 东 / +Y 上 /
+       +Z 南），无旋转、无负行列式变换。台面与亭顶雪盖走 lmSnowCaps
+       注册，通关后才显示。本地总高 ≈16.5m，挂载时按 LM_SCALE 2.15 放大。 */
+    function buildWentianModel(){
       const g = new THREE.Group();
       const granite = graniteMat(5, "#c9bab2");
       const graniteDk = graniteMat(9, "#b3a29b");
+      const stoneTrim = lmMat("#a7b0b6", { rough:1 });
       const plazaM = lmMat("#8f979e", { rough:1 });
-      // ---------- 瞻仰广场（不旋转，与岛面齐平） ----------
+      const stripM = lmMat("#6b5836", { emissive:"#ffca7a", ei:.8 });
+      // ---------- 瞻仰广场（石面广场 + 两道泛光灯带，与全图地标广场同语言） ----------
       g.add(lmBox(96, .7, 70, plazaM, 0, 0, 0));
-      g.add(lmBox(97, .35, 1.1, lmMat("#6b5836", { emissive:"#ffca7a", ei:.8 }), 0, .68, -35.2));
-      g.add(lmBox(97, .35, 1.1, lmMat("#6b5836", { emissive:"#ffca7a", ei:.8 }), 0, .68, 35.2));
-      // ---------- 像体组：基座 + 半身像一同朝东南 ----------
-      const statueG = new THREE.Group();
-      statueG.rotation.y = Math.PI / 4; // 本地 +Z → 东南（方位 135°）
-      g.add(statueG);
-      // 多层须弥座（束腰收分、层层叠涩；长边沿像体前后向）
-      const baseY = .7;
-      statueG.add(lmBox(46, 1.5, 34, graniteDk, 0, baseY, 0));          // 下枋
-      statueG.add(lmBox(40, 1.1, 29, granite, 0, baseY + 1.5, 0));       // 束腰
-      statueG.add(lmBox(44, .9, 32, graniteDk, 0, baseY + 2.6, 0));      // 上枋外张
-      statueG.add(lmBox(36, 2.2, 26, granite, 0, baseY + 3.5, 0));       // 主座身
-      statueG.add(lmBox(33, 1, 24, graniteDk, 0, baseY + 5.7, 0));       // 座顶压沿
-      const bustBaseY = baseY + 6.7; // ≈ 7.4m，半身像自此起 32m
-      // 瞻仰汀步：自基座正面（东南向）逐级降到广场
-      for(let i = 0; i < 4; i++) statueG.add(lmBox(11 - i * 1.1, .28, 3.2, lmMat("#a7b0b6", { rough:1 }), 0, .7, 18.6 + i * 3.4));
-      // ---------- 半身像（fig 本地：+Z 为正面，x 为左右） ----------
-      const fig = new THREE.Group();
-      fig.position.set(0, 0, 1.0);
-      statueG.add(fig);
-      // 轮廓点 (u=前向, v=高)，自胸廓底后起：肩背→后颈→后扬头发波浪→头顶→
-      // 额→眉弓→眼窝→鼻梁→鼻尖→人中→唇→颏→颏下→下颌→衣领→胸前→胸廓底前
-      const prof = [
-        [-11.5, 0], [-11.0, 4], [-9.6, 8.5], [-8.0, 12.5], [-7.0, 15.5],
-        [-7.6, 18.5], [-9.8, 21.5], [-8.6, 24.5], [-10.4, 27.5], [-9.0, 30.0],
-        [-5.6, 31.7], [-1.6, 32.0], [1.6, 31.2], [3.0, 29.2], [3.5, 27.2],
-        [3.0, 25.9], [4.3, 24.2], [5.1, 22.4], [3.9, 21.0], [3.5, 19.9],
-        [4.1, 18.4], [3.0, 17.0], [1.2, 16.0], [2.2, 14.2], [3.4, 11.0],
-        [4.6, 6.5], [6.4, 2.0], [7.2, 0]
-      ];
-      const shape = new THREE.Shape();
-      shape.moveTo(prof[0][0], prof[0][1]);
-      shape.splineThru(prof.slice(1).map(p => new THREE.Vector2(p[0], p[1])));
-      shape.closePath();
-      const bustGeo = new THREE.ExtrudeGeometry(shape, {
-        depth: 13, steps: 1, bevelEnabled: true,
-        bevelThickness: 2.2, bevelSize: 2.0, bevelSegments: 3, curveSegments: 24
+      g.add(lmBox(97, .35, 1.1, stripM, 0, .68, -35.2));
+      g.add(lmBox(97, .35, 1.1, stripM, 0, .68, 35.2));
+      // ---------- 两层高台（每层 = 基座 + 台身 + 压顶三段收边） ----------
+      // 一层台顶面 y≈4.9；二层台偏北落座（z=-3），南侧留出宽展台面
+      g.add(lmBox(48, .8, 34, graniteDk, 0, .7, 0));          // 一层基座
+      g.add(lmBox(46, 2.9, 32, granite, 0, 1.5, 0));          // 一层台身
+      g.add(lmBox(47.6, .5, 33.6, stoneTrim, 0, 4.4, 0));     // 一层压顶
+      g.add(lmBox(36, .7, 24, graniteDk, 0, 4.9, -3));        // 二层基座
+      g.add(lmBox(34, 2.5, 22, granite, 0, 5.6, -3));         // 二层台身
+      g.add(lmBox(35.6, .45, 23.6, stoneTrim, 0, 8.1, -3));   // 二层压顶
+      // 台身腰线（浅色收边薄带，夜里被泛光勾出分层）
+      g.add(lmBox(46.4, .28, 32.4, stoneTrim, 0, 2.9, 0));
+      g.add(lmBox(34.4, .24, 22.4, stoneTrim, 0, 6.8, -3));
+      // ---------- 石栏杆（望柱 + 柱头 + 扶手 + 栏板）：小件阵列后合并 ----------
+      function balustrade(cx, cz, w, d, topY, openHalf){
+        const bg = new THREE.Group();
+        const postG = new THREE.BoxGeometry(.3, .95, .3);
+        const capG = new THREE.BoxGeometry(.44, .13, .44);
+        const railG = new THREE.BoxGeometry(1, .16, .2);
+        const panelG = new THREE.BoxGeometry(1, .52, .12);
+        const postM = lmMat("#b9aca2", { rough:1 });
+        const railM = lmMat("#c9bab2", { rough:1 });
+        const hw = w / 2, hd = d / 2;
+        function run(x0, z0, x1, z1, isSouth){
+          const len = Math.hypot(x1 - x0, z1 - z0);
+          const n = Math.max(1, Math.round(len / 2.3));
+          for(let i = 0; i <= n; i++){
+            const f = i / n, px = x0 + (x1 - x0) * f, pz = z0 + (z1 - z0) * f;
+            if(isSouth && Math.abs(px - cx) < openHalf - .4) continue; // 台阶口不立望柱
+            const post = new THREE.Mesh(postG, postM);
+            post.position.set(px, topY + .48, pz); bg.add(post);
+            const cap = new THREE.Mesh(capG, postM);
+            cap.position.set(px, topY + 1.0, pz); bg.add(cap);
+          }
+          for(let i = 0; i < n; i++){
+            const f = (i + .5) / n, px = x0 + (x1 - x0) * f, pz = z0 + (z1 - z0) * f;
+            if(isSouth && Math.abs(px - cx) < openHalf) continue;      // 台阶口不设栏板
+            const segLen = len / n - .36;
+            const ang = Math.atan2(z1 - z0, x1 - x0);
+            const rail = new THREE.Mesh(railG, railM);
+            rail.scale.x = segLen; rail.position.set(px, topY + .88, pz); rail.rotation.y = -ang; bg.add(rail);
+            const panel = new THREE.Mesh(panelG, railM);
+            panel.scale.x = segLen; panel.position.set(px, topY + .4, pz); panel.rotation.y = -ang; bg.add(panel);
+          }
+        }
+        run(cx - hw, cz - hd, cx + hw, cz - hd, false); // 北
+        run(cx - hw, cz + hd, cx + hw, cz + hd, true);  // 南（中央留台阶口）
+        run(cx - hw, cz - hd, cx - hw, cz + hd, false); // 西
+        run(cx + hw, cz - hd, cx + hw, cz + hd, false); // 东
+        return lmMerged(bg);
+      }
+      g.add(balustrade(0, 0, 45.4, 31.4, 4.9, 7.6));       // 一层台顶栏杆（南口宽 15.2 对台阶）
+      g.add(balustrade(0, -3, 33.4, 21.4, 8.55, 5.6));     // 二层台顶栏杆（南口宽 11.2 对台阶）
+      // ---------- 临江宽台阶（南向 +Z，下到广场/水边）：广场→一层 10 级、一层→二层 8 级 ----------
+      for(let i = 0; i < 10; i++){
+        g.add(lmBox(14, 4.2 - i * .42, .62, i % 2 ? granite : graniteDk, 0, .7, 17.3 + i * .62));
+      }
+      for(let i = 0; i < 8; i++){
+        g.add(lmBox(10, 3.65 - i * .456, .62, i % 2 ? graniteDk : granite, 0, 4.9, 9.3 + i * .62));
+      }
+      // 台阶两侧垂带（斜压石条，随阶而下）
+      [-7.35, 7.35].forEach(x => {
+        const cheek = lmBox(.8, .5, 7.6, stoneTrim, x, 0, 20.2);
+        cheek.position.y = 2.6; cheek.rotation.x = .59; g.add(cheek);
       });
-      bustGeo.translate(0, 0, -6.5);
-      const bust = new THREE.Mesh(bustGeo, granite);
-      bust.rotation.y = -Math.PI / 2; // 轮廓 u 轴 → fig +Z（正面），厚度 → ±X
-      bust.position.y = bustBaseY;
-      fig.add(bust);
-      // 肩部/胸廓（本轮按公开照片重做）：正面剪影自颈部（±4.4）起，肩线
-      // 经样条圆润斜下、外张到 ±19 的宽阔肩台——原作即是这种岩石状半身
-      // 胸廓；挤出带圆角倒角（总宽约 42m、厚约 18m），两侧再各压一枚
-      // 扁球肩头把肩角转圆，胸前一道斜面岩层贴合前坡，不再是等厚平板。
-      const shShape = new THREE.Shape();
-      const shPts = [
-        [-19, 0], [-18.6, 3.2], [-16.8, 7.2], [-13.6, 10.6], [-9.6, 13.2],
-        [-6.2, 14.8], [-4.4, 15.4], [4.4, 15.4], [6.2, 14.8], [9.6, 13.2],
-        [13.6, 10.6], [16.8, 7.2], [18.6, 3.2], [19, 0]
-      ];
-      shShape.moveTo(shPts[0][0], shPts[0][1]);
-      shShape.splineThru(shPts.slice(1).map(p => new THREE.Vector2(p[0], p[1])));
-      shShape.closePath();
-      const shGeo = new THREE.ExtrudeGeometry(shShape, {
-        depth: 13.5, steps: 1, bevelEnabled: true,
-        bevelThickness: 2.4, bevelSize: 2.2, bevelSegments: 3, curveSegments: 20
-      });
-      shGeo.translate(0, 0, -6.75);
-      const shoulders = new THREE.Mesh(shGeo, granite);
-      shoulders.position.y = bustBaseY;
-      fig.add(shoulders);
-      // 两侧肩头：扁球压圆肩角，与斜下的肩线衔接
-      fig.add(lmSph(5.2, granite, -13.2, bustBaseY + 11.6, .4, 1.35, .6, 1.05));
-      fig.add(lmSph(5.2, granite, 13.2, bustBaseY + 11.6, .4, 1.35, .6, 1.05));
-      // 正面台阶：下颌下一道（颈前）、衣领一道（突出于肩台前脸）
-      fig.add(lmBox(8.5, .9, 1.8, graniteDk, 0, bustBaseY + 16.2, 3.1));
-      fig.add(lmBox(10, 1.1, 2.4, graniteDk, 0, bustBaseY + 13.9, 8.6));
-      // 胸前岩层斜面：贴在肩台前脸下半，下端前倾如岩壁层理
-      const apron = lmBox(15, 8.5, 1.3, graniteDk, 0, bustBaseY + 4.2, 9.4);
-      apron.rotation.x = -.38; fig.add(apron);
-      // ---------- 广场灯柱（4 盏，夜里暖光点） ----------
+      // ---------- 台顶小亭（蓝灰瓦双层檐 + 米白墙 + 红褐柱，形制独立） ----------
+      const pav = new THREE.Group(); pav.position.set(0, 8.55, -3);
+      const cream = lmFacade({ base:"#e6dbc4", cols:5, rows:2, lit:.55, seed:131 });
+      const colM = lmMat("#7a3b2a", { rough:.7 });
+      const tileM = lmMat("#3d5470", { rough:.6, metal:.15 });
+      const gold = lmMat("#c9a227", { rough:.45, metal:.5 });
+      pav.add(lmBox(11, .6, 9, graniteDk, 0, 0, 0));                    // 亭基
+      pav.add(facadeBox(7.6, 2.6, 5.6, cream, tileM, null, 0, .6, 0));  // 亭身
+      [[-3.6, -2.6], [3.6, -2.6], [-3.6, 2.6], [3.6, 2.6]].forEach(pt =>
+        pav.add(lmCyl(.26, .26, 2.6, colM, pt[0], .6, pt[1], 10)));     // 四角柱
+      pav.add(lmBox(10.6, .4, 8.6, lmMat("#57451f", { emissive:"#ffca7a", ei:.9 }), 0, 3.2, 0)); // 檐下灯带
+      pav.add(lmRoof(11.8, 9.6, 2.5, tileM, 0, 3.6, 0));                 // 下层檐
+      pav.add(facadeBox(5.2, 1.4, 3.8, cream, tileM, null, 0, 5.5, 0));  // 上层亭身
+      pav.add(lmRoof(7.2, 5.8, 2.1, tileM, 0, 6.9, 0));                  // 上层檐（攒尖收顶）
+      pav.add(lmCyl(.14, .26, 1.1, gold, 0, 8.9, 0));
+      pav.add(lmSph(.42, gold, 0, 10.1, 0));                             // 宝顶
+      g.add(pav);
+      // ---------- 石灯（台阶口两侧一对）+ 广场四角灯柱 ----------
       const lampM = lmMat("#3d3a33", { emissive:"#ffca7a", ei:1.3 });
+      [-8.6, 8.6].forEach(x => {
+        g.add(lmBox(1.1, .5, 1.1, graniteDk, x, .7, 19.6));
+        g.add(lmCyl(.16, .2, 2.6, lmMat("#4a4d4a", { rough:.8 }), x, 1.2, 19.6, 8));
+        g.add(lmBox(.9, .7, .9, lampM, x, 3.8, 19.6));
+      });
       [[-40, -26], [40, -26], [-40, 26], [40, 26]].forEach(p => {
         g.add(lmCyl(.22, .3, 5.2, lmMat("#4a4d4a", { rough:.8 }), p[0], .7, p[1], 8));
         g.add(lmSph(.62, lampM, p[0], 6.4, p[1]));
       });
-      // 手性/朝向自检用：像体偏航角（面朝方位由它算出，应为 135°）
-      g.userData.chk = { yaw: Math.PI / 4 };
+      // ---------- 通关雪盖：两层台面 + 亭基台面 + 亭顶双檐（注册后随 finaleDone 显隐） ----------
+      g.add(snowSlab(46.6, 32.6, 0, 4.92, 0));
+      g.add(snowSlab(34.6, 22.6, 0, 8.57, -3));
+      g.add(snowSlab(10.8, 8.8, 0, 9.17, -3));
+      pav.add(snowRoofCap(11.8 * .92, 9.6 * .92, 1.35, 0, 4.75, 0));
+      pav.add(snowRoofCap(7.2 * .92, 5.8 * .92, 1.15, 0, 7.85, 0));
       return g;
     }
 
@@ -471,19 +508,29 @@
     /* ----- 杜甫江阁：四层仿唐主阁，朱红柱、青黑瓦多层飞檐、每层亮窗（旧帧建模，正面朝西临江的总转角见 LM_FRAME_ROT） ----- */
     function buildDuFuModel(){
       const g = new THREE.Group();
-      const wallM = lmFacade({ base:"#e6dbc4", cols:6, rows:2, lit:.55, seed:71 });
+      const wallM = lmFacade({ base:"#e6dbc4", cols:9, rows:3, lit:.55, seed:71 });
       const colM = lmMat("#a33327", { rough:.7 });
       const roofM = lmMat("#33506e", { rough:.6, metal:.15 });
       const eaveM = lmMat("#57451f", { emissive:"#ffca7a", ei:.95 });
       const gold = lmMat("#c9a227", { rough:.45, metal:.5 });
       g.add(lmBox(38, 1.6, 26, lmMat("#6b6156", { rough:1 }), 0, 0, 0));
+      g.add(snowSlab(37, 25, 0, 1.62, 0)); // 【通关雪盖】石台基顶面
       // upper 收纳台基之上的四层阁身：公开模型「门楼」加载成功后替换 upper（石台基保留）
       const upper = new THREE.Group();
       let y = 1.6, w = 27, d = 18;
       for(let i = 0; i < 4; i++){
         upper.add(facadeBox(w, 4.4, d, wallM, colM, null, 0, y, 0));
+        // 【精细化】每层四角朱红立柱 + 前后回廊栏杆薄板
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(cn => {
+          upper.add(lmCyl(.24, .24, 4.4, colM, cn[0] * (w / 2 - .5), y, cn[1] * (d / 2 - .5), 8));
+        });
+        [-1, 1].forEach(sz => {
+          upper.add(lmBox(w * .82, .42, .3, colM, 0, y + 3.35, sz * (d / 2 + .18)));
+        });
         upper.add(lmBox(w + 6, .5, d + 6, eaveM, 0, y + 4.35, 0));
         upper.add(lmRoof(w + 7.5, d + 7.5, 3.1, roofM, 0, y + 4.6, 0));
+        // 【通关雪盖】压在每层屋顶上半部的薄白锥盖（GLB 替换 upper 时随旧件移除，替换件另补）
+        upper.add(snowRoofCap((w + 7.5) * .92, (d + 7.5) * .92, 1.6, 0, y + 4.6 + 1.45, 0));
         y += 5.7; w -= 3.6; d -= 2.5;
       }
       upper.add(lmCyl(.16, .3, 2.8, gold, 0, y - 1.4, 0));
@@ -496,12 +543,20 @@
     /* ----- 天心阁：古城墙台基（垛口）+ 墙上三座阁楼 ----- */
     function buildTianxinModel(){
       const g = new THREE.Group();
-      const wallSide = lmFacade({ base:"#8a765c", cols:16, rows:3, lit:.16, seed:83 });
+      const wallSide = lmFacade({ base:"#8a765c", cols:22, rows:4, lit:.16, seed:83 });
       const wallTop = lmMat("#6e5c46", { rough:1 });
-      const cream = lmFacade({ base:"#e6dbc4", cols:5, rows:2, lit:.6, seed:89 });
+      const cream = lmFacade({ base:"#e6dbc4", cols:6, rows:2, lit:.6, seed:89 });
       const roofM = lmMat("#7d5130", { rough:.65 });
       g.add(facadeBox(62, 9.5, 13.5, wallSide, wallTop, null, 0, 0, 0));
       g.add(lmBox(63, .7, 14.5, wallTop, 0, 9.5, 0));
+      // 【精细化】城墙南北两面扶壁收边（等距竖带，压住大面墙的单调）
+      const buttressM = lmMat("#77644c", { rough:1 });
+      for(let bx = -24; bx <= 24; bx += 12){
+        g.add(lmBox(1.3, 9.5, .55, buttressM, bx, 0, 6.85));
+        g.add(lmBox(1.3, 9.5, .55, buttressM, bx, 0, -6.85));
+      }
+      // 【通关雪盖】城墙顶面薄白板（阁楼之间露出的墙顶走道）
+      g.add(snowSlab(61, 12.6, 0, 10.22, 0));
       const cren = lmMat("#7a6752", { rough:1 });
       for(let x = -29; x <= 29; x += 4.1){
         g.add(lmBox(2.2, 1.5, .95, cren, x, 10.2, -6.4));
@@ -509,11 +564,18 @@
       }
       function pavilion(x, w, d, h1, h2){
         const p = new THREE.Group();
+        const colM2 = lmMat("#a33327", { rough:.7 });
         p.add(facadeBox(w, h1, d, cream, roofM, null, 0, 0, 0));
+        // 【精细化】阁身四角红柱 + 屋顶雪盖（主阁为 GLB 槽位，替换时随旧件移除）
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(cn => {
+          p.add(lmCyl(.2, .2, h1, colM2, cn[0] * (w / 2 - .45), 0, cn[1] * (d / 2 - .45), 8));
+        });
         p.add(lmRoof(w + 4.5, d + 4.5, 2.9, roofM, 0, h1, 0));
+        p.add(snowRoofCap((w + 4.5) * .92, (d + 4.5) * .92, 1.55, 0, h1 + 1.3, 0));
         if(h2){
           p.add(facadeBox(w * .62, h2, d * .68, cream, roofM, null, 0, h1 + 2.2, 0));
           p.add(lmRoof(w * .62 + 4, d * .68 + 4, 2.6, roofM, 0, h1 + 2.2 + h2, 0));
+          p.add(snowRoofCap((w * .62 + 4) * .92, (d * .68 + 4) * .92, 1.4, 0, h1 + 2.2 + h2 + 1.15, 0));
         }
         p.position.set(x, 10.2, 0);
         return p;
@@ -564,8 +626,8 @@
     /* ----- 湖南博物院：主体大楼 + 中央倾斜屋顶/棺椁造型屋面 + 立面窗带 ----- */
     function buildBowuyuanModel(){
       const g = new THREE.Group();
-      const side = lmFacade({ base:"#9a8a76", cols:18, rows:4, lit:.38, seed:97 });
-      const front = lmFacade({ base:"#9a8a76", cols:18, rows:4, lit:.38, seed:101, door:true });
+      const side = lmFacade({ base:"#9a8a76", cols:24, rows:5, lit:.38, seed:97 });
+      const front = lmFacade({ base:"#9a8a76", cols:24, rows:5, lit:.38, seed:101, door:true });
       const bronze = lmMat("#6d573c", { rough:.55, metal:.35 });
       const bronzeD = lmMat("#52402a", { rough:.6, metal:.3 });
       const roofM = lmMat("#3a3230", { rough:.95 });
@@ -576,13 +638,21 @@
       const wedge = lmBox(30, 6.5, 21, bronzeD, -8, 18.6, -1); wedge.rotation.x = .17; g.add(wedge);
       g.add(lmBox(15, 4.5, 16, bronzeD, 14, 17.5, 2));
       g.add(lmBox(20, .7, 5, lmMat("#8a97a5", { rough:.4, metal:.5 }), 0, 5.4, -21.5));
+      // 【精细化】正立面竖向铜鳍（避开中央大门）+ 入口前台阶
+      [-30, -15, 15, 30].forEach(fx => g.add(lmBox(.6, 15, .5, bronzeD, fx, 0, -20.2)));
+      g.add(lmBox(26, .45, 5.5, lmMat("#8a7a64", { rough:.9 }), 0, 0, -23.2));
+      // 【通关雪盖】倾斜铜屋面与楔体顶各压一层薄白板（随斜面同角度）
+      const slopeCap = lmBox(63, .8, 36, snowMat(), -2, 19.1, 0);
+      slopeCap.rotation.x = .17; g.add(regSnowCap(slopeCap));
+      const wedgeCap = lmBox(29, .7, 20, snowMat(), -8, 24.9, -1);
+      wedgeCap.rotation.x = .17; g.add(regSnowCap(wedgeCap));
       return g;
     }
 
     /* ----- 开福寺：山门 + 主殿金色重檐 + 红墙，成组为一个整体 ----- */
     function buildKaifuModel(){
       const g = new THREE.Group();
-      const redF = lmFacade({ base:"#b0402c", cols:7, rows:2, lit:.6, seed:103 });
+      const redF = lmFacade({ base:"#b0402c", cols:9, rows:3, lit:.6, seed:103 });
       const redDk = lmMat("#6e2a1e", { rough:.95 });
       const gold = lmMat("#d9a441", { rough:.45, metal:.35, emissive:"#4d3405", ei:.55 });
       g.add(lmBox(46, 1, 34, redDk, 0, 0, 0));
@@ -592,6 +662,12 @@
       inner.add(facadeBox(15, 5, 6.5, redF, gold, null, 0, 1, -10.5));
       inner.add(lmRoof(18.5, 9.5, 3.2, gold, 0, 6, -10.5));
       inner.add(facadeBox(21, 7, 13, redF, gold, null, 0, 1, 4.5));
+      // 【精细化】主殿基座收边 + 山门前一对石灯（与内院灯笼同语言）
+      inner.add(lmBox(21.8, .5, 13.8, redDk, 0, .78, 4.5));
+      [-6.8, 6.8].forEach(lx => {
+        inner.add(lmCyl(.14, .18, 1.9, redDk, lx, 1, -14.6, 8));
+        inner.add(lmSph(.34, lmMat("#7e1f16", { emissive:"#ff5d43", ei:1.2 }), lx, 3.15, -14.6));
+      });
       inner.add(lmBox(27.5, .5, 18.5, lmMat("#57451f", { emissive:"#ffca7a", ei:.9 }), 0, 7.9, 4.5));
       inner.add(lmRoof(27, 18.5, 3.8, gold, 0, 8.2, 4.5));
       inner.add(facadeBox(13.5, 4.5, 8.5, redF, gold, null, 0, 11, 4.5));
@@ -603,6 +679,14 @@
       const lampM = lmMat("#7e1f16", { emissive:"#ff5d43", ei:1.2 });
       inner.add(lmSph(.6, lampM, -9.5, 4.4, -13.6));
       inner.add(lmSph(.6, lampM, 9.5, 4.4, -13.6));
+      // 【通关雪盖】山门/主殿/上层殿/两侧配殿的金瓦屋顶各压一顶薄白锥盖
+      // + 台基顶面雪板（GLB 替换 inner 时随旧件移除，替换件另补）
+      inner.add(snowRoofCap(18.5 * .92, 9.5 * .92, 1.7, 0, 7.5, -10.5));
+      inner.add(snowRoofCap(27 * .92, 18.5 * .92, 2.0, 0, 9.9, 4.5));
+      inner.add(snowRoofCap(19 * .92, 13.5 * .92, 1.8, 0, 17.0, 4.5));
+      inner.add(snowRoofCap(13 * .92, 11 * .92, 1.5, -16.5, 6.8, 6));
+      inner.add(snowRoofCap(13 * .92, 11 * .92, 1.5, 16.5, 6.8, 6));
+      g.add(snowSlab(45, 33, 0, 1.02, 0));
       g.add(inner);
       g.userData.glbSlot = { obj: inner, parent: g };
       return g;
@@ -614,11 +698,20 @@
       const pearl = lmMat("#e3ecf4", { rough:.32, metal:.12, emissive:"#26313d", ei:.35 });
       const pod = lmCyl(31, 33, 1.6, lmMat("#5d6a76", { rough:.9 }), 0, 0, 0, 28);
       pod.scale.z = .74; g.add(pod);
-      const domeGeo = new THREE.SphereGeometry(1, 26, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+      const domeGeo = new THREE.SphereGeometry(1, 34, 20, 0, Math.PI * 2, 0, Math.PI / 2);
+      // 雪冠几何：与壳体同一单位球面的顶部球冠（θ≤0.62），同缩放同位姿
+      // 贴合时与壳面完全重合（放大 1.5% 防 z-fight），不存在悬空边缘
+      const capGeo = new THREE.SphereGeometry(1, 34, 8, 0, Math.PI * 2, 0, .62);
       function petal(sx, sy, sz, x, z, rz, rx){
         const m = new THREE.Mesh(domeGeo, pearl);
         m.scale.set(sx, sy, sz); m.position.set(x, 1.2, z);
         m.rotation.z = rz || 0; m.rotation.x = rx || 0;
+        // 【通关雪盖】花瓣壳顶薄白雪冠（通关后才显示）
+        const cap = new THREE.Mesh(capGeo, snowMat());
+        cap.scale.set(sx * 1.015, sy * 1.015, sz * 1.015);
+        cap.position.copy(m.position);
+        cap.rotation.z = rz || 0; cap.rotation.x = rx || 0;
+        g.add(regSnowCap(cap));
         return m;
       }
       g.add(petal(24, 30, 15, -4, 0, .26, 0));
@@ -629,6 +722,11 @@
       ring.rotation.x = Math.PI / 2; ring.scale.set(25.5, 16.5, 1); ring.position.set(-4, 1.9, 0);
       g.add(ring);
       g.add(lmBox(15, 4.6, 2.2, lmMat("#31435c", { emissive:"#ffca7a", ei:.7 }), 2, 1.2, -19.5));
+      // 【精细化】入口门斗上方雨棚薄板 + 壳面基座第二道光环（与基座光带同语言、更细）
+      g.add(lmBox(17, .45, 4.6, lmMat("#42556b", { rough:.5, metal:.3 }), 2, 6.1, -19.8));
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1, .02, 8, 48), ringM);
+      ring2.rotation.x = Math.PI / 2; ring2.scale.set(27.5, 18, 1); ring2.position.set(-4, 1.15, 0);
+      g.add(ring2);
       return g;
     }
 
@@ -678,7 +776,7 @@
        同一标准：贴图/灯光/正确朝向/手性自检）。单个模型构建失败时只回退
        该地标到 fill-extrusion 兜底（enableBaseFallback 按 baseFallbackIds
        动态生成），不影响其余 9 个。 */
-    const LM_BUILDERS = { ifs: buildIFSModel, juzizhou: buildMaoModel,
+    const LM_BUILDERS = { ifs: buildIFSModel, juzizhou: buildWentianModel,
       buxingjie: buildHuangXingModel, dufu: buildDuFuModel, tianxin: buildTianxinModel,
       yuelu: buildYueluModel, bowuyuan: buildBowuyuanModel, kaifu: buildKaifuModel,
       meixi: buildMeixiModel, shijie: buildShijieModel };
@@ -699,7 +797,7 @@
        scale.z=-1 校正组虽对齐了轴向，却把模型整体镜像（IFS 裙楼招牌文字
        反读、左右互换），已彻底移除。建模后执行一次性手性自检（见
        addLandmark3DLayer）：断言每个模型变换链行列式为正，并核对不对称
-       标记点（雨棚只在裙楼南侧、KAWS 居双塔之间、毛像面朝东南 135°、
+       标记点（雨棚只在裙楼南侧、KAWS 居双塔之间、
        T1 西塔 / T2 东塔与 OSM 占地一致）；任一不过 → 不置 added，
        交给看门狗切兜底，绝不带着镜像上真机。
        lm3d 健康状态供看门狗判断：added=MapScene 建成且模型已挂入；
@@ -795,6 +893,22 @@
             h.position.set(pos[0], pos[1], pos[2]);
             all.add(h);
           });
+          // 【通关雪盖·GLB 版】程序化雪盖是槽位旧件的子节点、随旧件一起被
+          // 移除，这里按每个替换件的包围盒补：顶部一层薄白板，高件在约
+          // 58% 高处再补一层（对应下层屋顶）。只给亭阁类地标补（铁塔不补）
+          if(["dufu", "tianxin", "kaifu", "yuelu"].indexOf(lm.id) >= 0){
+            try{
+              all.updateMatrixWorld(true);
+              all.children.slice().forEach(h => {
+                const bb = new THREE.Box3().setFromObject(h);
+                const sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+                if(!(sy > 3 && sx > 2)) return;
+                const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+                all.add(snowSlab(sx * .52, sz * .55, cx, bb.max.y - .14, cz, .18));
+                if(sy > 9) all.add(snowSlab(sx * .72, sz * .75, cx, bb.min.y + sy * .58, cz, .18));
+              });
+            }catch(e){}
+          }
           slot.parent.remove(slot.obj);
           slot.parent.add(all);
           lmGlb.status[lm.id] = "ok";
@@ -826,6 +940,42 @@
       m.position.y = .4;
       m.renderOrder = -1;
       return m;
+    }
+    /* ---------- 通关雪顶（本轮新增） ----------
+       地标雪盖：薄白顶件在建模时就挂进各模型并注册在 lmSnowCaps，
+       visible 只跟 finaleDone 走——通关前一律隐藏、模型本体一像素
+       不变；通关后由 applySnowGround（life.js）顺路调 syncLandmarkSnow
+       点亮（grandFinale 与已集齐状态进页都会走 applySnowGround）。
+       GLB 升级件替换掉的程序化部件，其雪盖是槽位子节点、随旧件一起
+       被移除；替换件的雪盖在 upgradeLandmarkGlb 里按包围盒另补。 */
+    const lmSnowCaps = [];
+    let lmSnowMat = null;
+    function snowMat(){
+      if(!lmSnowMat) lmSnowMat = new THREE.MeshStandardMaterial({ color:"#eef3fa", roughness:.95, metalness:0,
+        emissive:"#8fa8c8", emissiveIntensity:.22 });
+      return lmSnowMat;
+    }
+    function regSnowCap(obj){
+      obj.visible = finaleDone; // 异步补建（GLB 替换件）时按当时状态定显隐
+      lmSnowCaps.push(obj);
+      return obj;
+    }
+    function snowSlab(w, d, x, y, z, h){ // 薄白顶板：y 为底面高，h 默认 .14
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h || .14, d), snowMat());
+      m.position.set(x || 0, (y || 0) + (h || .14) / 2, z || 0);
+      return regSnowCap(m);
+    }
+    function snowRoofCap(w, d, h, x, y, z){ // 压在四坡屋顶上半部的薄白锥盖（与 lmRoof 同形制）
+      return regSnowCap(lmRoof(w, d, h, snowMat(), x, y, z));
+    }
+    function syncLandmarkSnow(){
+      for(let i = 0; i < lmSnowCaps.length; i++) lmSnowCaps[i].visible = finaleDone;
+    }
+    /* 小件合并（栏杆/台阶等阵列件用）：走参数工厂同款的顶点色烘焙合并，
+       失败回退未合并的原始组——与 mergeTreeGroup 同一兜底约定 */
+    function lmMerged(group){
+      try{ const m = mergeTreeGroup(group); if(m) return m; }catch(e){}
+      return group;
     }
     function addLandmark3DLayer(){
       if(lm3d.added || lm3d.fallbackOn || !navMap || !window.THREE || !window.MTP) return;
@@ -888,8 +1038,8 @@
          1) 行列式：每个模型从自身到 RTC 锚点的整条变换链，局部矩阵
             行列式逐个验正——链上只要有一处负值即存在镜像（文字反读）；
          2) 不对称标记点：IFS 雨棚 z 必须在裙楼中心以南（+Z 侧）、KAWS 必须
-            居于 T1（西）与 T2（东）之间、T1 在 T2 以西（与 OSM 占地一致）；
-         3) 橘子洲像面朝方位由像体偏航角算出，必须 ≈ 东南 135°。 */
+            居于 T1（西）与 T2（东）之间、T1 在 T2 以西（与 OSM 占地一致）。
+         （橘子洲问天台为轴对称台体、无朝向标记点，只走行列式一条。） */
       try{
         const chk = { detMin: Infinity, ok: true, notes: [] };
         lm3d.groups.forEach(gr => {
@@ -899,18 +1049,12 @@
           });
         });
         if(!(chk.detMin > 0)){ chk.ok = false; chk.notes.push("negative-determinant"); }
-        const im = lm3d.models.ifs, mm = lm3d.models.juzizhou;
+        const im = lm3d.models.ifs;
         if(im && im.userData.chk){
           const c = im.userData.chk;
           if(!(c.t1x < c.t2x)){ chk.ok = false; chk.notes.push("ifs-tower-order"); }
           if(!(c.canopyZ > c.podiumZ)){ chk.ok = false; chk.notes.push("ifs-canopy-not-south"); }
           if(!(c.kawsX > c.t1x && c.kawsX < c.t2x)){ chk.ok = false; chk.notes.push("ifs-kaws-not-between"); }
-        }
-        if(mm && mm.userData.chk){
-          const yaw = mm.userData.chk.yaw;
-          const brg = (Math.atan2(Math.sin(yaw), -Math.cos(yaw)) * 180 / Math.PI + 360) % 360;
-          chk.maoBearing = Math.round(brg * 10) / 10;
-          if(Math.abs(brg - 135) > 1){ chk.ok = false; chk.notes.push("mao-bearing-" + chk.maoBearing); }
         }
         chk.detMin = Math.round(chk.detMin * 1000) / 1000;
         lm3d.selfCheck = chk;
@@ -956,11 +1100,12 @@
         [33, -14, 40, 40, 0, 164, "#6f879f"], [33, -14, 36, 36, 164, 246, "#7590a9"], [33, -14, 31, 31, 246, 293, "#7e99b3"], [33, -14, 17, 17, 293, 315, "#e8c96a"] ] },
       juzizhou: { r: [
         [0, 0, 96, 70, 0, .7, "#8f979e"],
-        [0, 0, 40, 28, .7, 2.2, "#b3a29b"], [0, 0, 35, 24, 2.2, 3.3, "#c9bab2"],
-        [0, 0, 38.5, 26.5, 3.3, 4.2, "#b3a29b"], [0, 0, 31, 21.5, 4.2, 6.4, "#c9bab2"],
-        [0, 0, 26.5, 18, 6.4, 7.4, "#b3a29b"],
-        [0, 0, 21, 13, 7.4, 17, "#c9bab2"], [0, 0, 17, 11, 17, 22, "#c9bab2"] ],
-        c: [ [0, 1, 5.4, 20, 30.5, "#c9bab2"], [0, -2.2, 6, 26, 31.5, "#b3a29b"], [0, .5, 4.6, 30, 39.4, "#c9bab2"] ] },
+        [0, 0, 48, 34, .7, 1.5, "#b3a29b"], [0, 0, 46, 32, 1.5, 4.9, "#c9bab2"],
+        [0, -20, 14, 7, 0, 2.4, "#b3a29b"],
+        [0, 3, 36, 24, 4.9, 5.6, "#b3a29b"], [0, 3, 34, 22, 5.6, 8.55, "#c9bab2"],
+        [0, 3, 11, 9, 8.55, 9.15, "#b3a29b"], [0, 3, 7.6, 5.6, 9.15, 11.75, "#e6dbc4"],
+        [0, 3, 11.8, 9.6, 11.75, 13.4, "#3d5470"], [0, 3, 5.2, 3.8, 13.4, 14.8, "#e6dbc4"],
+        [0, 3, 7.2, 5.8, 14.8, 16.4, "#3d5470"], [0, 3, 1.2, 1.2, 16.4, 17.6, "#c9a227"] ] },
       buxingjie: { r: [
         [0, 0, 12, 12, 0, .8, "#7b838a"], [0, 0, 7.8, 7.8, .8, 5.4, "#9aa1a6"],
         [0, 0, 5.8, 5.8, 5.4, 8.2, "#7b838a"], [0, 0, 3.4, 3.4, 8.2, 15.5, "#a8742f"],

@@ -56,7 +56,7 @@
           if(navMap.getLayer("road-glow")) navMap.setPaintProperty("road-glow", "line-opacity", .65);
         }catch(e){}
       }
-      setSnowLevel(150, .95);
+      setSnowLevel(225, .95);
       toast("🎉 10 棵圣诞树集齐！长沙变成圣诞雪夜啦");
       finaleFlyToShow();
       /* 不要在这里 scrollIntoView：CTA 本就绝对定位在可视区内，而在
@@ -73,8 +73,13 @@
       snowCv.width = innerWidth; snowCv.height = innerHeight;
     }
     function makeFlake(){
+      // 大小分层：近景大片（约 38%）个头大、落得快、横漂明显；远景小片
+      // 细碎慢落——两层同屏才有纵深，不再是均匀一层米粒
+      const near = Math.random() < .38;
       return { x: Math.random()*snowCv.width, y: Math.random()*snowCv.height,
-        r: 1+Math.random()*2.6, v: .5+Math.random()*1.1, ph: Math.random()*6.28, sw: .4+Math.random()*.9 };
+        r: near ? 2.1 + Math.random()*1.6 : .8 + Math.random()*1.3,
+        v: near ? 1.1 + Math.random()*1.2 : .45 + Math.random()*.7,
+        ph: Math.random()*6.28, sw: .4+Math.random()*.9, near: near };
     }
     function startSnow(){
       if(snowRunning) return;
@@ -86,18 +91,26 @@
       (function loop(t){
         if(!snowRunning) return;
         sctx.clearRect(0,0,snowCv.width,snowCv.height);
-        sctx.fillStyle = "rgba(255,255,255," + snowAlpha + ")";
+        // 微风横漂：全局缓变风（周期约 40 秒）+ 每片自身摆动，近景片受风更明显
+        const wind = .22 + .3 * Math.sin(t * .00016);
         snowFlakes.forEach(f=>{
           f.y += f.v; f.ph += .012;
-          f.x += Math.sin(f.ph)*f.sw*.5;
+          f.x += Math.sin(f.ph)*f.sw*.5 + wind * f.r * .35;
           if(f.y > snowCv.height+6){ f.y = -6; f.x = Math.random()*snowCv.width; }
-          sctx.beginPath(); sctx.arc(f.x, f.y, f.r, 0, 6.29); sctx.fill();
+          if(f.x > snowCv.width + 6) f.x = -6;
+          if(f.x < -6) f.x = snowCv.width + 6;
         });
+        // 两遍绘制：远景片先以低透明垫底，近景片再以全透明压上（纵深）
+        sctx.fillStyle = "rgba(255,255,255," + (snowAlpha * .68) + ")";
+        snowFlakes.forEach(f=>{ if(f.near) return; sctx.beginPath(); sctx.arc(f.x, f.y, f.r, 0, 6.29); sctx.fill(); });
+        sctx.fillStyle = "rgba(255,255,255," + snowAlpha + ")";
+        snowFlakes.forEach(f=>{ if(!f.near) return; sctx.beginPath(); sctx.arc(f.x, f.y, f.r, 0, 6.29); sctx.fill(); });
         requestAnimationFrame(loop);
       })();
     }
-    /* 调雪量/浓度：只由 grandFinale（及已集齐状态进图时）以 150 片、
-       alpha .95 调用。已运行时只增删雪花，不重启循环。 */
+    /* 调雪量/浓度：只由 grandFinale（及已集齐状态进图时）以 225 片、
+       alpha .95 调用（本轮在原 150 片基础上加密约 50%）。已运行时只
+       增删雪花，不重启循环。 */
     function setSnowLevel(n, a){
       snowCount = n; snowAlpha = a;
       if(!snowRunning){ startSnow(); return; }
@@ -609,6 +622,10 @@
       tiers.forEach((tr, i) => {
         const cone = new THREE.Mesh(new THREE.ConeGeometry(tr.r, tr.h, 12), i % 2 ? folB : folA);
         cone.position.y = tr.cy; g.add(cone);
+        // 【挂霜】每层树冠压一顶薄白雪帽（巨树只在通关后出现，直接建成带霜版）
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(tr.r * .55, tr.h * .34, 12),
+          new THREE.MeshStandardMaterial({ color:"#f4f7fb", roughness:1, flatShading:true }));
+        cap.position.y = tr.cy + tr.h * .3; g.add(cap);
       });
       const topY = Math.max.apply(null, tiers.map(tr => tr.cy + tr.h / 2));
       const ballGeo = new THREE.SphereGeometry(1, 12, 9);
@@ -667,6 +684,9 @@
       const g = new THREE.Group();
       const snowM = new THREE.MeshStandardMaterial({ color:"#eef3f8", roughness:.85, flatShading:true, emissive:"#5a708c", emissiveIntensity:.18 });
       const b1 = new THREE.Mesh(new THREE.SphereGeometry(.95, 12, 9), snowM); b1.position.y = .85; b1.scale.y = .88; g.add(b1);
+      // 【挂霜】脚下再围一圈压扁雪丘，与地面雪面衔接
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8), snowM);
+      mound.position.y = .02; mound.scale.y = .3; g.add(mound);
       const b2 = new THREE.Mesh(new THREE.SphereGeometry(.66, 12, 9), snowM); b2.position.y = 2.0; g.add(b2);
       const b3 = new THREE.Mesh(new THREE.SphereGeometry(.46, 12, 9), snowM); b3.position.y = 2.95; g.add(b3);
       const coalM = lmMat("#14181f", { rough:.6 });
@@ -695,6 +715,12 @@
       const furM = new THREE.MeshStandardMaterial({ color:"#8a5f3a", roughness:.9, flatShading:true, emissive:"#2a1a0c", emissiveIntensity:.25 });
       const darkM = lmMat("#5f4126", { rough:.9 });
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, .85, .72), furM); body.position.y = 1.25; g.add(body);
+      // 【挂霜】背顶与头顶各压一层薄白雪（道具只在通关后出现，直接建成带霜版）
+      const frostM = new THREE.MeshStandardMaterial({ color:"#f4f7fb", roughness:1, flatShading:true });
+      const backFrost = new THREE.Mesh(new THREE.BoxGeometry(1.55, .07, .6), frostM);
+      backFrost.position.y = 1.71; g.add(backFrost);
+      const headFrost = new THREE.Mesh(new THREE.BoxGeometry(.5, .06, .3), frostM);
+      headFrost.position.set(1.18, 2.46, 0); g.add(headFrost);
       const neck = new THREE.Mesh(new THREE.BoxGeometry(.42, .85, .4), furM);
       neck.position.set(.85, 1.85, 0); neck.rotation.z = -.5; g.add(neck);
       const head = new THREE.Mesh(new THREE.BoxGeometry(.62, .36, .36), furM); head.position.set(1.18, 2.25, 0); g.add(head);
@@ -729,6 +755,23 @@
           if(!src) return;
           const cl = src.clone(true); // 克隆进地图场景，几何/材质共享；原件留给缩略图与解锁展台
           cl.rotation.y = (lm.tree * 1.37) % 6.28; // 每棵朝向略不同
+          // 【通关挂霜】给原本没有雪帽的树（spec.snow<.3）在克隆上逐层补
+          // 薄白雪帽（与 buildTree3D 自带雪帽同形制同位置公式，已带雪帽
+          // 的树跳过防重合 z-fight）；克隆只在通关后可见，挂霜随克隆
+          // 一起显隐，缩略图/展台用的原件一像素不动
+          try{
+            const spec = TREE3D[lm.tree];
+            if(spec && !(spec.snow >= .3)){
+              const tiers = crownProfile(spec.crown);
+              const hs = spec.h || 1;
+              tiers.forEach(tr => {
+                const cap = new THREE.Mesh(new THREE.ConeGeometry(tr.r * .55, tr.h * .34, 10),
+                  new THREE.MeshStandardMaterial({ color:"#f4f7fb", roughness:1, flatShading:true }));
+                cap.position.y = hs * (tr.cy + tr.h * .3);
+                cl.add(cap);
+              });
+            }
+          }catch(e){}
           xmas3d.treeRoots[lm.id] = cl;
         }catch(e){}
       });
